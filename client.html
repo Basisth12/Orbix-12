@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AMADIS — AI Command Center</title>
+
+<style>
+:root{
+  --bg:#0b1220;
+  --card:rgba(255,255,255,0.05);
+  --card-strong:rgba(255,255,255,0.08);
+  --border:rgba(255,255,255,0.08);
+  --muted:#94a3b8;
+  --accent:#5b8def;
+  --accent-2:#7b5cf6;
+  --success:#22c55e;
+  --danger:#ef4444;
+  --warning:#f59e0b;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Inter,Segoe UI,system-ui}
+body{
+  background: radial-gradient(circle at 20% 20%, #172554 0%, #0b1220 40%, #050a16 100%);
+  color:#e2e8f0;
+}
+
+.topbar{
+  max-width:1200px;
+  margin:20px auto 0;
+  display:flex;
+  gap:20px;
+  padding:0 20px;
+  font-size:13px;
+  color:var(--muted);
+}
+.status-item{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot.online{background:var(--accent)}
+.dot.success{background:var(--success)}
+.dot.warning{background:var(--warning)}
+
+.app{display:flex;gap:20px;max-width:1200px;margin:20px auto;padding:20px}
+.sidebar{width:320px}
+.main{flex:1}
+
+.panel{
+  backdrop-filter:blur(14px);
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:18px;
+}
+
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.logo{
+  width:44px;height:44px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:18px
+}
+
+.control{margin-top:18px}
+.control label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+.control input{
+  width:100%;padding:8px;border-radius:8px;
+  border:1px solid var(--border);
+  background:transparent;color:inherit
+}
+.row{display:flex;gap:8px}
+
+.btn{
+  padding:10px 14px;
+  border-radius:10px;
+  border:1px solid rgba(255,255,255,0.08);
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  color:white;font-weight:500;cursor:pointer;
+}
+
+.kpi-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:16px;
+  margin-bottom:16px;
+}
+.kpi{
+  padding:16px;border-radius:14px;
+  background:var(--card);
+  border:1px solid var(--border)
+}
+.kpi-label{font-size:13px;color:var(--muted)}
+.kpi-value{font-size:26px;font-weight:600;margin-top:6px}
+
+.grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+
+pre.output{
+  background:#0a1628;
+  padding:12px;
+  border-radius:10px;
+  height:260px;
+  overflow:auto;
+  font-size:13px;
+  border:1px solid rgba(255,255,255,0.05)
+}
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+  <div class="status-item"><span class="dot online"></span>API Connected</div>
+  <div class="status-item"><span class="dot warning"></span>RL Idle</div>
+  <div class="status-item"><span class="dot success"></span>System Ready</div>
+</div>
+
+<div class="app">
+
+<aside class="sidebar panel">
+
+<div class="brand">
+  <div class="logo">A</div>
+  <div>
+    <div style="font-size:16px;font-weight:600">AMADIS Control</div>
+    <div style="font-size:12px;color:var(--muted)">Autonomous Multi-Agent Decision System</div>
+  </div>
+</div>
+
+<div class="control">
+<label>Use RL Resource Agent</label>
+<div class="row">
+<input id="useRL" type="checkbox"/>
+<input id="rlEpisodes" type="number" value="200"/>
+</div>
+</div>
+
+<div class="control">
+<label>Graph / Topology</label>
+<div class="row">
+<input id="useGraph" type="checkbox"/>
+<input id="placeName" type="text" placeholder="Place name"/>
+</div>
+</div>
+
+<div style="margin-top:12px;display:flex;gap:8px">
+<button class="btn" onclick="runPipeline()">Run Pipeline</button>
+<button class="btn" onclick="getAgentDecisions()">Agents</button>
+</div>
+
+<div style="margin-top:12px;display:flex;gap:8px">
+<button class="btn" onclick="startMARL()">Train MARL</button>
+<button class="btn" onclick="getMARLStatus()">MARL Status</button>
+</div>
+
+</aside>
+
+
+<main class="main">
+
+<div class="panel" style="margin-bottom:16px">
+  <h3>TomTom Map</h3>
+  <div id="map" style="width:100%;height:300px;border-radius:10px;"></div>
+</div>
+
+<div class="kpi-grid">
+<div class="kpi"><div class="kpi-label">Active Zones</div><div id="kpiZones" class="kpi-value">0</div></div>
+<div class="kpi"><div class="kpi-label">Total Risk Score</div><div id="kpiRisk" class="kpi-value">0</div></div>
+<div class="kpi"><div class="kpi-label">Agents Active</div><div id="kpiAgents" class="kpi-value">0</div></div>
+</div>
+
+<div class="grid">
+
+<div>
+<div class="panel">
+<h3>Final Coordinated Decision</h3>
+<pre id="finalOutput" class="output">No results yet.</pre>
+</div>
+
+<div style="height:16px"></div>
+
+<div class="panel">
+<h3>Live Data</h3>
+<pre id="liveOutput" class="output">No live data.</pre>
+<button class="btn" onclick="getLiveLatest()">Refresh</button>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>Weather Forecast</h3>
+  <div id="weather-forecast">Loading...</div>
+</div>
+</div>
+
+<div>
+<div class="panel">
+<h3>Agent Decisions</h3>
+<pre id="agentsOutput" class="output">No agent output.</pre>
+</div>
+
+<div style="height:12px"></div>
+
+<div class="panel">
+<h3>Zone Scores</h3>
+<canvas id="zoneChart" width="360" height="240"></canvas>
+</div>
+
+<div style="height:12px"></div>
+
+<div class="panel">
+<h3>MARL / Training</h3>
+<pre id="marlOutput" class="output">Idle</pre>
+</div>
+
+</div>
+</div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+
+const API_URL="http://localhost:8000";
+let zoneChart;
+
+function initZoneChart(){
+const ctx=document.getElementById('zoneChart').getContext('2d');
+zoneChart=new Chart(ctx,{
+type:'bar',
+data:{labels:[],datasets:[{data:[],backgroundColor:'rgba(123,92,246,0.8)',borderRadius:8}]},
+options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+});
+}
+initZoneChart();
+
+async function makeRequest(method,endpoint,params={}){
+let url=API_URL+endpoint;
+const query=new URLSearchParams(params).toString();
+if(query) url+="?"+query;
+const r=await fetch(url,{method});
+return await r.json();
+}
+
+function renderList(title,list){
+let out=title+"\n\n";
+list.forEach((z,i)=>out+=(i+1)+". "+z+"\n");
+return out;
+}
+
+function renderAgentDecisions(decisions){
+let out="";
+for(const agent in decisions){
+out+=agent+"\n";
+decisions[agent].forEach(z=>out+="  → "+z+"\n");
+out+="\n";
+}
+return out;
+}
+
+async function runPipeline(){
+const params={
+use_rl:document.getElementById('useRL').checked,
+rl_episodes:document.getElementById('rlEpisodes').value,
+use_graph:document.getElementById('useGraph').checked
+};
+
+const r=await makeRequest('POST','/pipeline',params);
+
+if(r.agent_decisions){
+document.getElementById('agentsOutput').textContent=
+renderAgentDecisions(r.agent_decisions);
+document.getElementById('kpiAgents').textContent=
+Object.keys(r.agent_decisions).length;
+}
+
+if(r.final_plan){
+document.getElementById('finalOutput').textContent=
+renderList("Priority Ranking",r.final_plan);
+}
+
+if(r.zone_scores){
+zoneChart.data.labels=Object.keys(r.zone_scores);
+zoneChart.data.datasets[0].data=Object.values(r.zone_scores);
+zoneChart.update();
+
+document.getElementById('kpiZones').textContent=
+Object.keys(r.zone_scores).length;
+
+document.getElementById('kpiRisk').textContent=
+Object.values(r.zone_scores)
+.reduce((a,b)=>a+Number(b),0).toFixed(2);
+}
+}
+
+async function getAgentDecisions(){
+const r=await makeRequest('POST','/agents/decide');
+document.getElementById('agentsOutput').textContent=
+renderAgentDecisions(r.agents);
+}
+
+async function getLiveLatest(){
+const r=await makeRequest('GET','/live-data/latest');
+document.getElementById('liveOutput').textContent=
+JSON.stringify(r,null,2);
+}
+
+async function startMARL(){
+const r=await makeRequest('POST','/marl/train');
+document.getElementById('marlOutput').textContent=
+"Status: "+r.status+"\nMessage: "+r.message;
+}
+
+async function getMARLStatus(){
+const r=await makeRequest('GET','/marl/status');
+document.getElementById('marlOutput').textContent=
+"Training: "+r.training;
+}
+
+</script>
+<link rel="stylesheet" type="text/css" href="https://api.tomtom.com/maps-sdk-for-web/cdn/6.x/6.19.0/maps/maps.css"/>
+<script src="https://api.tomtom.com/maps-sdk-for-web/cdn/6.x/6.19.0/maps/maps-web.min.js"></script>
+<script>
+function showCurrentLocation(map) {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function(position) {
+      var userLng = position.coords.longitude;
+      var userLat = position.coords.latitude;
+      map.setCenter([userLng, userLat]);
+      new tt.Marker({color: 'red'}).setLngLat([userLng, userLat]).addTo(map);
+    });
+  }
+}
+
+function initTomTomMap() {
+  var center = [ -74.0060, 40.7128 ]; // [lng, lat] for New York
+  var map = tt.map({
+    key: 'T2SCQAfWpaJzLRV8xGvjtWUFv5Js46Bp',
+    container: 'map',
+    center: center,
+    zoom: 4
+  });
+  // Example markers for zones
+  var zones = [
+    {name: 'Zone A', lng: -74.0060, lat: 40.7128},
+    {name: 'Zone B', lng: -118.2437, lat: 34.0522},
+    {name: 'Zone C', lng: -87.6298, lat: 41.8781}
+  ];
+  zones.forEach(function(z) {
+    var marker = new tt.Marker().setLngLat([z.lng, z.lat]).addTo(map);
+    marker.getElement().title = z.name;
+  });
+  showCurrentLocation(map);
+}
+window.onload = function() {
+  if (typeof tt !== 'undefined') initTomTomMap();
+  fetchForecast('New York'); // Default city for weather
+};
+
+async function fetchForecast(city) {
+  const apiKey = 'd2e46f9e8f03cef83de4f30ffa655b8e';
+  const url = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.list) {
+      let html = '<ul style="padding-left:16px">';
+      for (let i = 0; i < 5; i++) {
+        const f = data.list[i];
+        html += `<li><b>${f.dt_txt}</b>: ${f.main.temp}&deg;C, ${f.weather[0].description}</li>`;
+      }
+      html += '</ul>';
+      document.getElementById('weather-forecast').innerHTML = html;
+    } else {
+      document.getElementById('weather-forecast').innerText = 'No forecast data.';
+    }
+  } catch (e) {
+    document.getElementById('weather-forecast').innerText = 'Failed to load forecast.';
+  }
+}
+</script>
+</body>
+</html>
